@@ -65,7 +65,7 @@ function Board({room}){const [ns,setNs]=useState([]);const [t,setT]=useState("")
 function Cafe({room,me}){
  const rd=doc(db,"rooms",room),mref=doc(db,"rooms",room,"members",me.uid),t0=useRef(Date.now());
  const [r,setR]=useState({}),[members,setM]=useState([]),[msgs,setMsgs]=useState([]),[now,setNow]=useState(Date.now());
- const [panel,setPanel]=useState(null),[floats,setFloats]=useState([]),[clink,setClink]=useState(0),[text,setText]=useState(""),[sv,setSv]=useState({rain:0,murmur:0,fire:0,lofi:0});
+ const [panel,setPanel]=useState(null),[chatOpen,setChatOpen]=useState(true),[floats,setFloats]=useState([]),[clink,setClink]=useState(0),[text,setText]=useState(""),[sv,setSv]=useState({rain:0,murmur:0,fire:0,lofi:0});
  const [avatar,setAvatar]=useState(me.avatar),lastT=useRef(0),chatEnd=useRef();
  const spawn=e=>{const id=Math.random();setFloats(f=>[...f,{id,e,x:10+Math.random()*80}]);setTimeout(()=>setFloats(f=>f.filter(z=>z.id!==id)),4200)};
  useEffect(()=>{
@@ -89,7 +89,7 @@ function Cafe({room,me}){
  const rem=r.timer?.end?Math.max(0,r.timer.end-now):0,mm=String(Math.floor(rem/60000)).padStart(2,"0"),ss=String(Math.floor(rem/1000)%60).padStart(2,"0");
  const copy=()=>{navigator.clipboard.writeText(location.href);ping(990)};
  const Tab=({id,l})=><button onClick={()=>setPanel(panel===id?null:id)} className={G+" px-3 py-2 text-sm hover:bg-white/20 "+(panel===id?"ring-2 ring-amber-300":"")}>{l}</button>;
- return <div className={"relative min-h-screen overflow-hidden bg-gradient-to-br "+T.bg}>
+ return <div className={"relative min-h-screen overflow-x-hidden bg-gradient-to-br "+T.bg}>
  {/* window */}
  <div className="relative mx-auto mt-4 h-56 w-[min(92vw,900px)] overflow-hidden rounded-3xl border-4 border-slate-700/80 bg-black/40">
   {T.bk.flatMap((c,k)=>[0,1,2,3].map(j=><motion.div key={k+"-"+j} animate={{opacity:[.2,.8,.2]}} transition={{repeat:Infinity,duration:3+j+k,delay:j}} className="absolute rounded-full blur-md" style={{background:c,width:24+j*14,height:24+j*14,left:(k*31+j*17)%92+"%",top:(j*23+k*11)%70+"%"}}/>))}
@@ -98,7 +98,7 @@ function Cafe({room,me}){
   <div className="absolute top-3 left-4 px text-[10px] text-amber-100/80">{room}</div>
   <div className="absolute top-3 right-4 px text-[10px] text-amber-100/80">{new Date(now).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</div></div>
  {/* table */}
- <div className="relative mx-auto mt-10 w-[min(92vw,900px)] pr-0 lg:pr-80">
+ <div className={"relative mx-auto mt-10 w-[min(92vw,900px)] pr-0 lg:pr-80 "+(chatOpen?"pb-80 lg:pb-8":"pb-20 lg:pb-8")}>
   <div className="flex flex-wrap justify-center gap-6 pt-16 pb-6">{online.map(m=>{const talking=now-(m.msgAt||0)<6000,tp=now-(m.typing||0)<3000,d=DRINKS.find(x=>x.id===m.drink);
    return <div key={m.id} className="relative flex w-24 flex-col items-center">
     <AnimatePresence>{talking&&<motion.div key={m.msgAt} initial={{opacity:0,y:8,scale:.8}} animate={{opacity:1,y:0,scale:1}} exit={{opacity:0}} className="absolute -top-12 max-w-40 rounded-xl bg-white/90 px-2 py-1 text-xs text-slate-900 shadow">{m.msg}</motion.div>}</AnimatePresence>
@@ -117,8 +117,9 @@ function Cafe({room,me}){
   <div className="mt-3 flex flex-wrap justify-center gap-2"><Tab id="menu" l="☕ Order"/><Tab id="games" l="🎮 Games"/><Tab id="jukebox" l="🎵 Jukebox"/><Tab id="board" l="📌 Board"/><Tab id="style" l="🎨 Style"/><Tab id="sound" l="🎧 Sound"/><Tab id="timer" l="⏱ Timer"/>
    <button onClick={copy} className={G+" px-3 py-2 text-sm hover:bg-white/20"}>🔗 Copy invite link</button></div></div>
  {/* chat */}
- <aside className={G+" fixed bottom-2 right-2 top-auto z-20 flex h-72 w-[calc(100vw-1rem)] flex-col p-3 lg:top-2 lg:h-auto lg:w-76"} style={{width:undefined}}>
-  <div className="mb-2 text-sm text-slate-300">{online.length} in café</div>
+ {!chatOpen&&<button onClick={()=>setChatOpen(true)} className={G+" fixed bottom-3 right-3 z-20 px-4 py-2 text-sm lg:hidden"}>💬 Chat ({online.length})</button>}
+ <aside className={G+" fixed bottom-2 right-2 top-auto z-20 flex h-72 w-[calc(100vw-1rem)] flex-col p-3 lg:top-2 lg:flex lg:h-auto lg:w-76 "+(chatOpen?"flex":"hidden")}>
+  <div className="mb-2 flex items-center justify-between text-sm text-slate-300"><span>{online.length} in café</span><button onClick={()=>setChatOpen(false)} className="rounded bg-white/10 px-2 py-0.5 text-xs lg:hidden">Hide</button></div>
   <div className="flex-1 space-y-1 overflow-auto text-sm">{msgs.map((m,i)=><div key={i}><b style={{color:T.glow}}>{m.name}</b> {m.text}</div>)}<div ref={chatEnd}/></div>
   <div className="h-5 text-xs italic text-slate-400">{typing.length?typing.join(", ")+" typing…":""}</div>
   <div className="flex gap-2"><input value={text} onChange={e=>{setText(e.target.value);if(Date.now()-lastT.current>1500){lastT.current=Date.now();setDoc(mref,{typing:Date.now()},{merge:true})}}} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Say something…" className="min-w-0 flex-1 rounded-xl bg-black/30 px-3 py-2 outline-none"/><button className={BTN} onClick={send}>↵</button></div></aside>
