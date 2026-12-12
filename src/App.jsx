@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from "react";
+import {Component,useEffect,useMemo,useRef,useState} from "react";
 import {motion,AnimatePresence} from "framer-motion";
 import {doc,collection,onSnapshot,setDoc,addDoc,deleteDoc,query,orderBy,limit} from "firebase/firestore";
 import {db} from "./firebase";
@@ -18,7 +18,20 @@ const BTN="px-4 py-2 rounded-xl bg-amber-400/90 text-slate-900 font-semibold hov
 const uid0=()=>localStorage.vcuid||(localStorage.vcuid=Math.random().toString(36).slice(2,10));
 const SPR=["..hhhh..",".hhhhhh.",".hsssss.",".sesses.",".ssssss.","..cccc..",".cccccc.","cc.cc.cc"];
 
-function Pixel({a,size=64}){const col={h:a.hair,s:a.skin,e:"#1b1b2f",c:a.shirt};
+class ErrorBoundary extends Component{
+ constructor(p){super(p);this.state={hasError:false}}
+ static getDerivedStateFromError(){return{hasError:true}}
+ render(){
+  if(this.state.hasError){
+   return <div className="min-h-screen grid place-items-center bg-slate-950 text-white p-4 text-center">
+    <div className="space-y-3 bg-white/10 p-6 rounded-2xl border border-white/15">
+     <p className="text-amber-200 font-semibold">صار خطأ مؤقت أثناء تحميل الغرفة</p>
+     <button onClick={()=>{this.setState({hasError:false});location.reload()}} className={BTN}>إعادة المحاولة</button>
+    </div>
+   </div>}
+  return this.props.children}}
+
+function Pixel({a,size=64}){const col={h:a?.hair||HAIR[0],s:a?.skin||SKIN[0],e:"#1b1b2f",c:a?.shirt||SHIRT[0]};
  return <svg width={size} height={size} viewBox="0 0 8 8" shapeRendering="crispEdges">{SPR.flatMap((r,y)=>[...r].map((ch,x)=>ch!=="."&&<rect key={x+"-"+y} x={x} y={y} width="1" height="1" fill={col[ch]}/>))}</svg>}
 function Swatches({list,val,set}){return <div className="flex gap-2">{list.map(c=><button key={c} onClick={()=>set(c)} style={{background:c}} className={"w-7 h-7 rounded-full border-2 "+(val===c?"border-white scale-110":"border-transparent")}/>)}</div>}
 function Shell({children}){return <div className="min-h-screen grid place-items-center bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 p-4"><motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} className={G+" p-8 w-full max-w-md text-center space-y-4"}>{children}</motion.div></div>}
@@ -38,7 +51,7 @@ function XO({r,rd,uid,online}){
  const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
  const win=b=>{for(const[p,q,s]of L)if(b[p]!=="."&&b[p]===b[q]&&b[p]===b[s])return b[p];return b.includes(".")?null:"D"};
  const res=win(g.board),nm=id=>online.find(m=>m.id===id)?.name||"—";
- const play=i=>{if(res||g.board[i]!==".")return;let x=g.x,o=g.o;if(!x)x=uid;else if(!o&&x!==uid)o=uid;
+ const play=i=>{if(res||g.board[i]!==".")return;let x=g.x??null,o=g.o??null;if(!x)x=uid;else if(!o&&x!==uid)o=uid;
   const sym=x===uid?"X":o===uid?"O":null;if(sym!==g.turn)return;
   const board=g.board.slice(0,i)+sym+g.board.slice(i+1),w=win(board),sc={...g.sc};if(w)sc[w]++;
   setDoc(rd,{ttt:{board,turn:sym==="X"?"O":"X",sc,x:x||null,o:o||null}},{merge:true})};
@@ -48,12 +61,12 @@ function XO({r,rd,uid,online}){
   <AnimatePresence>{c!=="."&&<motion.span initial={{scale:0,rotate:-90}} animate={{scale:1,rotate:0}} className={c==="X"?"text-amber-300":"text-cyan-300"}>{c}</motion.span>}</AnimatePresence></motion.button>)}</div>
  {res&&<div className="text-center text-amber-200">{res==="D"?"Draw!":nm(res==="X"?g.x:g.o)+" wins!"}</div>}
  <div className="text-sm">Score — X {g.sc.X} · O {g.sc.O} · Draws {g.sc.D}</div>
- <button className={BTN} onClick={()=>setDoc(rd,{ttt:{...g,board:".........",turn:"X"}},{merge:true})}>New round</button></div>}
+ <button className={BTN} onClick={()=>setDoc(rd,{ttt:{...g,board:".........",turn:"X",x:g.x??null,o:g.o??null}},{merge:true})}>New round</button></div>}
 
 function Games(p){const [t,setT]=useState("xo");return <div className="space-y-3 clear-both"><div className="flex gap-1">{[["xo","XO"],["rps","RPS"],["deck","Cards"]].map(([k,l])=><button key={k} onClick={()=>setT(k)} className={"flex-1 rounded-lg py-1 text-sm "+(t===k?"bg-amber-400 text-slate-900":"bg-black/30")}>{l}</button>)}</div>{t==="xo"&&<XO {...p}/>}{t==="rps"&&<RPS {...p}/>}{t==="deck"&&<Deck {...p}/>}</div>}
 
 function Board({room}){const [ns,setNs]=useState([]);const [t,setT]=useState("");const ref=useRef();
- useEffect(()=>onSnapshot(collection(db,"rooms",room,"notes"),s=>setNs(s.docs.map(d=>({id:d.id,...d.data()})))),[room]);
+ useEffect(()=>onSnapshot(collection(db,"rooms",room,"notes"),s=>setNs(s.docs.map(d=>({id:d.id,...d.data()}))),err=>console.warn("Notes listener error:",err)),[room]);
  const add=()=>{if(!t.trim())return;addDoc(collection(db,"rooms",room,"notes"),{text:t.slice(0,80),x:20+Math.random()*100,y:20+Math.random()*80,c:["#fde68a","#fbcfe8","#bbf7d0","#bfdbfe"][Math.random()*4|0]});setT("")};
  return <div className="space-y-2"><div className="flex gap-2"><input value={t} onChange={e=>setT(e.target.value)} onKeyDown={e=>e.key==="Enter"&&add()} placeholder="Sticky note…" className="flex-1 px-3 py-2 rounded-xl bg-black/30 outline-none"/><button className={BTN} onClick={add}>+</button></div>
  <div ref={ref} className="relative h-80 rounded-xl bg-black/30 overflow-hidden">{ns.map(n=>
@@ -66,23 +79,24 @@ function Cafe({room,me}){
  const rd=doc(db,"rooms",room),mref=doc(db,"rooms",room,"members",me.uid),t0=useRef(Date.now());
  const [r,setR]=useState({}),[members,setM]=useState([]),[msgs,setMsgs]=useState([]),[now,setNow]=useState(Date.now());
  const [panel,setPanel]=useState(null),[chatOpen,setChatOpen]=useState(true),[floats,setFloats]=useState([]),[clink,setClink]=useState(0),[text,setText]=useState(""),[sv,setSv]=useState({rain:0,murmur:0,fire:0,lofi:0});
- const [avatar,setAvatar]=useState(me.avatar),lastT=useRef(0),chatEnd=useRef();
+ const [avatar,setAvatar]=useState(me.avatar||{}),lastT=useRef(0),chatEnd=useRef();
  const spawn=e=>{const id=Math.random();setFloats(f=>[...f,{id,e,x:10+Math.random()*80}]);setTimeout(()=>setFloats(f=>f.filter(z=>z.id!==id)),4200)};
  useEffect(()=>{
-  const beat=()=>setDoc(mref,{name:me.name,avatar,seen:Date.now()},{merge:true});beat();
+  const beat=()=>setDoc(mref,{name:me.name||"Guest",avatar:avatar||{},seen:Date.now()},{merge:true}).catch(err=>console.warn("Beat error:",err));beat();
   const h=setInterval(beat,20000),t=setInterval(()=>setNow(Date.now()),1000);
-  const u=[onSnapshot(rd,s=>setR(s.data()||{})),
-   onSnapshot(collection(db,"rooms",room,"members"),s=>setM(s.docs.map(d=>({id:d.id,...d.data()})))),
+  const u=[
+   onSnapshot(rd,s=>setR(s.data()||{}),err=>console.warn("Room listener error:",err)),
+   onSnapshot(collection(db,"rooms",room,"members"),s=>setM(s.docs.map(d=>({id:d.id,...d.data()}))),err=>console.warn("Members listener error:",err)),
    onSnapshot(query(collection(db,"rooms",room,"messages"),orderBy("at","desc"),limit(50)),s=>{setMsgs(s.docs.map(d=>d.data()).reverse());
-    s.docChanges().forEach(c=>{const d=c.doc.data();if(c.type==="added"&&d.at>t0.current&&d.uid!==me.uid)ping(660)})}),
-   onSnapshot(query(collection(db,"rooms",room,"reactions"),orderBy("at","desc"),limit(5)),s=>s.docChanges().forEach(c=>{const d=c.doc.data();if(c.type==="added"&&d.at>t0.current)spawn(d.emoji)}))];
+    s.docChanges().forEach(c=>{const d=c.doc.data();if(c.type==="added"&&d.at>t0.current&&d.uid!==me.uid)ping(660)})},err=>console.warn("Messages listener error:",err)),
+   onSnapshot(query(collection(db,"rooms",room,"reactions"),orderBy("at","desc"),limit(5)),s=>s.docChanges().forEach(c=>{const d=c.doc.data();if(c.type==="added"&&d.at>t0.current)spawn(d.emoji)}),err=>console.warn("Reactions listener error:",err))];
   return()=>{clearInterval(h);clearInterval(t);u.forEach(f=>f())}},[room]);
  useEffect(()=>{if(r.cheers>t0.current){setClink(r.cheers);ping(1046);setTimeout(()=>ping(1318),180)}},[r.cheers]);
  useEffect(()=>{chatEnd.current?.scrollIntoView({behavior:"smooth"})},[msgs]);
- const T=THEMES[r.theme||"midnight"],rain=r.rain??60,warmth=r.warmth??50;
+ const T=THEMES[r.theme||"midnight"]||THEMES.midnight,rain=r.rain??60,warmth=r.warmth??50;
  const online=members.filter(m=>now-(m.seen||0)<60000).sort((a,b)=>a.id.localeCompare(b.id));
  const drops=useMemo(()=>Array.from({length:90},()=>({l:Math.random()*100,d:.5+Math.random()*.8,w:Math.random()*2})),[]);
- const set=o=>setDoc(rd,o,{merge:true});
+ const set=o=>setDoc(rd,o,{merge:true}).catch(err=>console.warn("Room update error:",err));
  const send=()=>{const t=text.trim();if(!t)return;addDoc(collection(db,"rooms",room,"messages"),{uid:me.uid,name:me.name,text:t.slice(0,300),at:Date.now()});
   setDoc(mref,{msg:t.slice(0,80),msgAt:Date.now(),typing:0},{merge:true});setText("")};
  const typing=online.filter(m=>m.id!==me.uid&&now-(m.typing||0)<3000).map(m=>m.name);
@@ -150,4 +164,4 @@ export default function App(){
  const [me,setMe]=useState(()=>{try{return JSON.parse(localStorage.vcme)}catch{return null}});
  if(!room)return <Landing/>;
  if(!me)return <Join onDone={m=>{localStorage.vcme=JSON.stringify(m);setMe(m)}}/>;
- return <Cafe room={room} me={me}/>}
+ return <ErrorBoundary><Cafe room={room} me={me}/></ErrorBoundary>}
