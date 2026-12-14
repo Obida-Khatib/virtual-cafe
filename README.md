@@ -41,3 +41,13 @@ If you change env vars later, redeploy from the Vercel dashboard.
 - Browsers only allow sound after a click; if audio is silent, click anywhere in the café.
 - Rules are open per room (no sign-up by design). To harden, enable Firebase Anonymous Auth and require `request.auth != null`.
 - Jukebox accepts YouTube links and direct audio files (.mp3/.ogg/.wav). YouTube pages can't be tapped for real audio analysis, so the equalizer animates with play state.
+
+## Admin dashboard
+- Open **🛡 Admin** in any café. The first person to open it in a room sets that room's admin password (stored only as a salted SHA-256 hash in the room document); after that everyone must enter it. Admins can delete single messages (also via × in chat), clear all messages, lock chat, mute users, kick users, and unban them.
+- Forgot the password? In the Firebase console open `rooms/<room>` and delete the `adminHash` field.
+- Security note: this gate runs in the browser, and the Firestore rules are open, so a technically skilled user could bypass it. For real enforcement, add Firebase Auth plus rules or Cloud Functions.
+
+## Language, popups, chat order
+- The **EN | عربي** switch (café window corner, and on the start screens) flips the interface and RTL layout. Menu names (tabs, drinks, themes, games) stay in English by design.
+- Sub-windows are centered popups on desktop (≥1024px), side drawers on tablets, and full-screen sheets on phones.
+- Chat is one line per message, strictly sorted by send timestamp (ties broken by message ID), never grouped by user.
